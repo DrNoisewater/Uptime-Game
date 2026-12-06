@@ -16,7 +16,17 @@ Short status for the next session. Old history goes in HISTORY.md (search it, do
 - Phone (<900px): stats in a 5-column grid, meters in a 3-column grid, toasts moved below them.
 - AI Lab: "How the AI Lab works" box, "Best move now" advice (`aiAdvice()`), revenue estimates (`estRev()`), "% of launch" on products, one toast when the newest product halves.
 - Closet basket is now a slatted plastic laundry basket with clothes.
-- Tech tree: 7 eras x 4 columns (`ERA_COLS`), board sized from TECH extents. Content (new nodes, tiered contract names, extra upgrades) written by a helper.
+- Tech tree: 7 eras x 4 columns (`ERA_COLS`), 107 nodes (72 new, existing costs from era 3 up raised 1.3x). Board sized from TECH extents.
+- Contracts: `JOBS_T`, about 60 names per location tier, `pickJob()` avoids repeats. Extra upgrades: `UP_EXTRA`, 5 per location (colo network caps toned down to 40k/60k).
+
+## Playtest after batch 1 (bot, 2 runs)
+- Balanced: Basement 6.5 min, Garage 20 min, Colo 41 min; rep 4-5 stars; 57 of 107 techs at 50 min.
+- Cheap gear: Basement 17 min, Garage 32 min.
+- Was: stuck in the Basement in every run. Might now be a bit fast (rep climbs to 5 stars); owner to judge.
+
+## Open ideas
+- Tidy tech tree traces that pass through chips (era 5).
+- Save the play bot as tools/playtest.js.
 
 ## Testing
 - Local play bot lives in the session scratchpad, not the repo (offer to add as tools/playtest.js). It serves Three.js from npm because the session can't reach CDNs.
