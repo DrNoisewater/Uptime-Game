@@ -5,6 +5,7 @@ Short status for the next session. Old history goes in HISTORY.md (search it, do
 ## Status (2026-12-06)
 - Repo set up, GitHub Pages serves `main` / root at https://drnoisewater.github.io/Uptime-Game/ (Pages switched on by the owner in Settings; the session proxy blocks the Pages API).
 - Work branch: `ccr-fdd265b1-szu9it`. Owner merges to `main`.
+- After every merge to `main`, give the owner the play link: https://drnoisewater.github.io/Uptime-Game/
 
 ## Batch 1: playtest fixes + owner's list
 - Reputation: drains 0.0015/s under 95% uptime (was 0.003), grows 0.002/s over 98% (was 0.0008 over 99%). One-time warning toast when it starts slipping.
