@@ -148,6 +148,18 @@ body.sheet-open #side{display:none}
 .toast button{flex:none;min-height:36px;padding:0 12px;border-radius:8px;border:0;background:var(--ink);color:#0b0e12;font-weight:600;font-size:13px}
 @keyframes tin{from{opacity:0;transform:translateY(-6px)}}
 @media(min-width:900px){#toasts{top:calc(var(--sa-t) + 70px)}}
+@media(max-width:899px){
+  .stats{flex:1;min-width:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));overflow:visible}
+  .st{min-width:0;padding:4px 5px 5px}
+  .st b{font-size:13px;overflow:hidden;text-overflow:ellipsis}
+  .st.money b{font-size:14px}
+  .st span{font-size:9.5px;display:block;overflow:hidden;text-overflow:ellipsis}
+  #meters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}
+  .mt{width:auto;min-width:0;padding:5px 7px 6px}
+  .mt .lb{overflow:hidden}
+  .mt b{font-size:12px;overflow:hidden;text-overflow:ellipsis}
+  #toasts{top:calc(var(--sa-t) + 222px)}
+}
 </style>
 <div id="side">
   <button id="jobs" class="card" hidden></button>
@@ -172,6 +184,10 @@ body.sheet-open #side{display:none}
 #shBody{overflow-y:auto;padding:4px 16px 18px;overscroll-behavior:contain}
 @media(min-width:900px){#sheet{left:auto;right:16px;top:calc(var(--sa-t) + 90px);bottom:96px;width:400px;max-height:none}}
 .lead{color:var(--mut);font-size:13px;margin:0 0 10px}
+.guide{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:13px;color:var(--mut)}
+.guide summary{cursor:pointer;color:var(--ink);font-weight:600}
+.guide ol{margin:8px 0 2px;padding-left:18px}.guide li{margin:3px 0}.guide b{color:var(--ink)}
+.advice{border-left:3px solid var(--cu);background:rgba(224,177,90,.08);border-radius:6px;padding:8px 10px;margin:0 0 12px;font-size:13px}
 .item{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .item:first-child{border-top:0}
 .item .im{flex:1}
@@ -401,7 +417,8 @@ const TECH = [
   {id:'autosci',  n:'Exascale orchestration',c:11,r:2,x:5000000,req:['agents','interp'], d:'+40% compute across every site.', e:{cm:.4}},
 ];
 const TI = Object.fromEntries(TECH.map(t=>[t.id,t]));
-const ERAS = ['Tinkerer','Homelabber','Small business','Infrastructure','AI lab','Frontier'];
+const ERAS = ['Tinkerer','Homelabber','Small business','Infrastructure','AI lab','Frontier','Beyond'];
+const ERA_COLS = 4;
 
 const AIT = [
   {id:'perc',    yr:'1958',    n:'Perceptron',                  prod:'Spam Filter', need:3e3,   rev:1,       d:'A single artificial neuron learns a yes/no rule from examples.'},
@@ -461,6 +478,7 @@ const CTL = [
   {t:'Rival says you copied them', d:'A rival lab claims your model was distilled from theirs.', c:[{l:'Open your training logs',rep:.15,rev:[.95,300]},{l:'Fire back on social media',gamble:{p:.4,win:{rev:[1.15,400]},lose:{rep:-.5}}}]},
 ];
 const JOBS = ["Friend's Minecraft server","Dentist office backups","Indie game build farm","Podcast transcription","Local paper photo archive","Startup chatbot inference","Weather model run","Short film render","University research batch","Black Friday web traffic","Protein folding batch","Video upscaling job","Discord bot hosting","Wedding photo backups","Genome alignment","City traffic simulation","Retail fraud detection","Satellite image tiling"];
+const JOBS_T = [JOBS]; // placeholder until the tiered contract list lands
 
 /* ================= STATE ================= */
 const KEY = 'uptime-c2c-v2';
@@ -523,6 +541,18 @@ function costOf(id){ return Math.round(M[id].c*(S.deal&&S.deal.m===id?.55:1)*(S.
 function repairCost(id){ return Math.round(M[id].c*.15*(E.cheap?.5:1)); }
 function slotsMax(){ return 2+E.slots; }
 function bestQ(){ return S.models.reduce((a,m)=>Math.max(a,m.q),0); }
+function estRev(k,v){ return AIT[k].rev*(1+k*.35)*(1+E.qual)*Math.pow(1.1,v-1)*(1+E.rev); }
+function aiAdvice(){
+  const P=S.proj;
+  if(P&&P.done) return P.type==='gc'?'':'Launch it! It starts earning right away.';
+  if(P) return P.type==='gc'?'Keep researching. Speed scales with your best model quality.':'Training. Raise the compute share to finish faster.';
+  const k=S.ms-1, nxt=S.ms<AIT.length?S.ms:-1, lk=nxt>=0?msLock(nxt):'done';
+  const lat=k>=0?S.models.find(m=>m.tier===k):null, fade=lat?Math.exp(-lat.age/2400):1;
+  if(nxt>=0&&!lk) return `train ${AIT[nxt].n}. It launches at about ${$f(estRev(nxt,1))}/s, versus ${$f(modelInc)}/s from all your products now.`;
+  if(lat&&fade<.6) return `your ${lat.n} is down to ${Math.round(fade*100)}% of its launch revenue. A new version earns about ${$f(estRev(k,(S.ver[k]||1)+1))}/s again.`;
+  if(nxt>=0) return `the next step is locked (${lk}). Your products are still strong; ship a new version once the newest drops below about 60%.`;
+  return '';
+}
 function modelRev(m){ return AIT[m.tier].rev*m.q*Math.exp(-m.age/2400)*(1+E.rev)*(S.revMod?S.revMod.m:1); }
 function hasGPU(){ return LOCS.some((L,i)=>Object.values(LS(i).sl).some(r=>['rig','gpu','gpu8','liq','asic','qpu'].includes(M[r.m].look))); }
 function msLock(k){ const a=AIT[k]; if(!a) return 'done'; if(a.gpu&&!hasGPU()) return 'Needs GPU hardware: a GPU gaming rig or a GPU server'; if(a.tech&&!has(a.tech)) return `Needs ${TI[a.tech].n} (tech tree)`; if(a.gc&&!S.solved.includes(a.gc)) return `Needs ${GCI[a.gc].n} solved first`; return ''; }
@@ -570,7 +600,7 @@ function simTick(dt){
     for(const sid in s.sl){ const r=s.sl[sid], m=M[r.m];
       if(r.f){ if(heal){ r.ft=(r.ft||0)+dt; if(r.ft>heal){ S.money-=repairCost(r.m); r.f=0; r.ft=0; } } continue; }
       if(!r.on||!powered) continue;
-      if(Math.random() < .00022*m.f*tf*(1-E.fail)*dt){ r.f=1; r.ft=0; if(i===S.cur||st.cnt<12) toast(`${m.n} in the ${L.short.toLowerCase()} failed. Tap it to repair.`,'warn'); }
+      if(Math.random() < .00022*m.f*tf*(1-E.fail)*dt){ r.f=1; r.ft=0; if(i===S.cur) toast(`${m.n} in the ${L.short.toLowerCase()} failed. Tap it to repair.`,'warn'); else toast(`${m.n} failed in the ${L.short.toLowerCase()}. It still counts against your uptime.`,'bad',{label:'Go there',fn:()=>{ closeSheet(); showRoom(i); }}); }
     }
     if(st.want>0){ const on = powered ? st.comp/st.want : 0; s.upt += (on - s.upt)*Math.min(1,dt*.02); uptW+=s.upt*st.want; uptN+=st.want; }
   });
@@ -593,15 +623,17 @@ function simTick(dt){
     }
   } else earn = sellAll*p;
   modelInc = 0;
-  for(const m of S.models){ m.age += dt; modelInc += modelRev(m); }
+  for(const m of S.models){ m.age += dt; modelInc += modelRev(m); if(!m.w && m.age>2400*Math.LN2 && m===S.models.find(x=>x.tier===m.tier)){ m.w=1; toast(`${m.n} is down to half its launch revenue. A new version brings it back.`,'warn',{label:'AI Lab',fn:()=>openSheet({type:'ai'})}); } }
   earn += modelInc;
+  let jobRate = 0; if(S.jobs.length){ const share=sellAll/S.jobs.length; for(const j of S.jobs) jobRate += share*j.pay/j.need; }
   const net = earn - elec - rent;
   S.money += net*dt; if(earn>0) S.life += earn*dt;
-  S.inc += (net - S.inc)*Math.min(1,dt*.5);
+  S.inc += (net + jobRate - S.inc)*Math.min(1,dt*.5);
   tpRate = (.03 + rate*.002)*(1+E.tpm);
   S.tp += tpRate*dt;
   const u = uptN? uptW/uptN : 1;
-  if(u<.95) S.rep=Math.max(0,S.rep-.003*dt); else if(u>.99) S.rep=Math.min(5,S.rep+.0008*dt*(E.upRep?2:1));
+  if(u<.95){ S.rep=Math.max(0,S.rep-.0015*dt); if(!S.repWarn){ S.repWarn=1; toast('Uptime is under 95%, so reputation is slipping. Repair failed machines and check every site (red dots on the tabs).','bad'); } }
+  else if(u>.98){ S.rep=Math.min(5,S.rep+.002*dt*(E.upRep?2:1)); if(u>.99) S.repWarn=0; }
   S.offerT -= dt; if(S.offerT<=0 || S.offers.length<4) makeOffers();
   S.evt -= dt; if(S.evt<=0){ S.evt=rnd(50,100); fireEvent(); }
   if(S.ms>7 && !E.noCtl){ S.ctlT -= dt; if(S.ctlT<=0){ S.ctlT=rnd(100,200); if(Math.random() < .45*(1-Math.min(.85,E.ctl))) showControversy(); } }
@@ -609,6 +641,14 @@ function simTick(dt){
   checkGoal();
 }
 
+let recentJobs = [];
+function pickJob(k){
+  // Mostly work from your biggest site's tier; easy offers sometimes come from a tier below.
+  const t=Math.min(JOBS_T.length-1, maxTier()), tier=(k==='Easy'&&t>0&&Math.random()<.35)?t-1:t;
+  const busy=new Set([...recentJobs, ...S.jobs.map(j=>j.n), ...(S.offers||[]).map(o=>o.n)]);
+  let pool=JOBS_T[tier].filter(n=>!busy.has(n)); if(!pool.length) pool=JOBS_T[tier];
+  const n=pick(pool); recentJobs.push(n); if(recentJobs.length>40) recentJobs.shift(); return n;
+}
 function makeOffers(){
   S.offerT = 120;
   const r = Math.max(sellRate, 1.5), big = E.sales?1.3:1;
@@ -616,7 +656,7 @@ function makeOffers(){
   S.offers = T.map(([k,a,b,d0,d1,pm,rp,rf])=>{
     const dur = Math.round(rnd(d0,d1)), need = Math.max(20, Math.round(r*dur*rnd(a,b)*big));
     const pay = Math.round(need*price()*pm*rnd(.9,1.1)*(1+S.rep*.06)*(k==='Risky'&&E.risk?1.25:1)*(1+E.jobPay));
-    return {k, n:pick(JOBS), need, dur, pay, tp:Math.round(need*.004*(k==='Risky'?1.5:1))+2, rp, rf};
+    return {k, n:pickJob(k), need, dur, pay, tp:Math.round(need*.004*(k==='Risky'?1.5:1))+2, rp, rf};
   });
 }
 function startProject(type, id){
@@ -650,7 +690,7 @@ function launchModel(){
 function fireEvent(){
   const t=maxTier(), pool=['heat','blip','viral','deal','deal'];
   if(t>=2) pool.push('short','ransom','ddos'); if(S.locs.garage.un) pool.push('raccoon');
-  if(S.models.length) pool.push('rival');
+  if(S.models.length && Math.random()<.5) pool.push('rival');
   if(LOCS.some((L,i)=>L.hh&&LS(i).un&&LS(i).tol<60)) pool.push('unplug','unplug');
   const e = pick(pool);
   if(e==='heat'){ S.heat=60; toast('Heatwave! Outside air is 8°C hotter for a minute.','warn'); }
@@ -682,6 +722,16 @@ function fireEvent(){
 function maxTier(){ let t=0; LOCS.forEach((L,i)=>{ if(LS(i).un) t=Math.max(t,L.t); }); return t; }
 function nextGoal(){ const i=LOCS.findIndex((L,k)=>!LS(k).un); return i<0?null:i; }
 function goalReq(){ const i=nextGoal(); return i===null?null:LOCS[i].unlock; }
+function goalHint(){
+  const g=goalReq(); if(!g) return null; const p=goalProg();
+  if(p[1]<1){ const i=S.cur, s=LS(i), st=LIVE[i].st||locStats(i), R=ROOMS[i];
+    if(st.comp*.95>st.bw) return {s:`Network cap (${fmt(st.bw)} tok/s) is limiting you`, l:`Your machines make more tokens than your network can sell (cap ${fmt(st.bw)} tok/s). Buy a network upgrade in Upgrades.`};
+    if(R && !R.slots.some(x=>!s.sl[x.id]&&slotOpen(i,x))) return {s:'Every spot is full: upgrade or swap machines', l:'Every spot is full. Tap a weak machine and sell it to make room for a faster one, or buy an upgrade that adds space.'};
+    return {s:'Install more or faster machines', l:'Install more or faster machines: tap a glowing outline.'}; }
+  if(p[2]<1) return {s:'Reputation: keep uptime above 98%', l:'Reputation grows while uptime stays above 98% and when you finish contracts. Downtime, failed machines on any site and missed deadlines lower it. A UPS and quieter gear help.'};
+  if(p[0]<1) return {s:'Keep earning', l:'Keep earning: contracts pay more than selling tokens on the spot market.'};
+  return null;
+}
 function goalProg(){ const g=goalReq(); if(!g) return [S.solved.length/GC.length, S.ms/AIT.length]; return [Math.min(1,S.life/g.life), Math.min(1,rate/g.rate), g.rep?Math.min(1,S.rep/g.rep):1]; }
 function checkGoal(){}
 
@@ -844,10 +894,19 @@ function makeVacuum(p,x,z,ry){
 }
 function makeBasket(p,x,z){
   const g=new THREE.Group(); g.position.set(x,0,z); p.add(g);
-  const wm=mat(0xd9cbb0,{r:.9});
-  for(let k=0;k<5;k++){ const t=new THREE.Mesh(new THREE.TorusGeometry(.17,.012,6,22),wm); t.rotation.x=Math.PI/2; t.position.y=.04+k*.065; g.add(t); }
-  cyl(.165,.02,wm,0,.01,0,g,18);
-  const cl=[0x3c5a7a,0x8a3c3c,0xe0e0d8]; cl.forEach((c,k)=>{ const s=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),mat(c,{r:1})); s.scale.set(1.2,.5,1); s.position.set((k-1)*.06,.3+k*.02,(k%2)*.04); g.add(s); });
+  // A rectangular plastic laundry basket: slatted walls, rim with handle holes, clothes piled up and spilling over.
+  g.rotation.y=-.25;
+  const W=.4, D=.29, H=.24, pl=mat(0x8fc3e0,{r:.55}), dark=mat(0x1b2630,{r:.9});
+  box(W,.02,D,pl,0,.01,0,g);
+  for(let k=0;k<=8;k++){ const x=-W/2+k*W/8; box(.016,H,.016,pl,x,H/2,D/2,g); box(.016,H,.016,pl,x,H/2,-D/2,g); }
+  for(let k=0;k<=6;k++){ const z=-D/2+k*D/6; box(.016,H,.016,pl,W/2,H/2,z,g); box(.016,H,.016,pl,-W/2,H/2,z,g); }
+  for(const y of [.06,.14]){ box(W,.014,.012,pl,0,y,D/2,g); box(W,.014,.012,pl,0,y,-D/2,g); box(.012,.014,D,pl,W/2,y,0,g); box(.012,.014,D,pl,-W/2,y,0,g); }
+  box(W+.02,.04,.02,pl,0,H,D/2,g); box(W+.02,.04,.02,pl,0,H,-D/2,g); box(.02,.04,D,pl,W/2,H,0,g); box(.02,.04,D,pl,-W/2,H,0,g);
+  box(.022,.016,.09,dark,W/2+.001,H,0,g); box(.022,.016,.09,dark,-W/2-.001,H,0,g);
+  const cl=[0x3c5a7a,0x8a3c3c,0xe0e0d8,0x6d8f4e,0x2f3540];
+  [[-.09,-.05],[.08,.04],[-.02,.06],[.1,-.07],[0,0]].forEach(([px,pz],k)=>{ const s=new THREE.Mesh(new THREE.SphereGeometry(.1,12,8),mat(cl[k],{r:1})); s.scale.set(1.1,.38,.8); s.position.set(px,H-.01+(k===4?.04:0),pz); s.rotation.y=k*.9; s.castShadow=true; g.add(s); });
+  const sl=box(.07,.2,.012,mat(0x8a3c3c,{r:1}),.06,H-.07,D/2+.018,g); sl.rotation.z=.15;
+  const sock=box(.05,.012,.14,mat(0xe0e0d8,{r:1}),-.3,.006,.12,g); sock.rotation.y=.7;
   return g;
 }
 function makeShoes(p,x,z){ const g=new THREE.Group(); g.position.set(x,0,z); p.add(g); [[0x2f3540,0],[0xd8d6cf,.13]].forEach(([c,o])=>{ const m=mat(c,{r:.8}); box(.09,.06,.24,m,o,.03,0,g); box(.09,.06,.24,m,o+.1,.03,.02,g); box(.1,.012,.25,mat(0xeeeeee),o,.004,0,g); box(.1,.012,.25,mat(0xeeeeee),o+.1,.004,.02,g); }); return g; }
@@ -1351,7 +1410,7 @@ const $=q=>document.querySelector(q);
 const uiKey={meters:'',goal:'',jobs:'',sheet:'',tabs:''};
 let SH=null, running=false, paused=false;
 function toast(msg,kind='',act){
-  const bx=$('#toasts'); while(bx.children.length>=3) bx.firstChild.remove();
+  const bx=$('#toasts'); while(bx.children.length>=2) bx.firstChild.remove();
   const d=document.createElement('div'); d.className='toast '+kind; const sp=document.createElement('span'); sp.textContent=msg; d.appendChild(sp);
   if(act){ const b=document.createElement('button'); b.textContent=act.label; b.onclick=()=>{ act.fn(); d.remove(); }; d.appendChild(b); }
   bx.appendChild(d); setTimeout(()=>d.remove(), act?7000:4500);
@@ -1365,12 +1424,12 @@ function togglePause(force){
 }
 function tabStatus(){ return LOCS.map((L,i)=>{ const s=LS(i); if(!s.un) return ''; if(s.trip||s.down>0||Object.values(s.sl).some(r=>r.f)) return 'bad'; if(s.T>35||(L.hh&&s.tol<40)) return 'warn'; return ''; }); }
 function renderTabs(){
-  const ts=tabStatus(); const k=LOCS.map((L,i)=>LS(i).un?1:0).join('')+S.cur+ts.join();
+  const ts=tabStatus(); const k=LOCS.map((L,i)=>LS(i).un?1:0).join('')+S.cur+ts.join()+LOCS.map((L,i)=>{const s=LS(i); return s.un?Object.values(s.sl).filter(r=>r.f).length+(s.trip?'t':'')+(s.down>0?'d':''):'';}).join();
   if(k===uiKey.tabs) return; uiKey.tabs=k;
   const nx=nextGoal();
   $('#tabs').innerHTML = LOCS.map((L,i)=>{ const s=LS(i);
     if(!s.un) return i===nx?`<button class="tab lock" data-loc="${i}">${L.short} · locked</button>`:'';
-    return `<button class="tab ${i===S.cur?'on':''}" data-loc="${i}"><i class="dot ${ts[i]}"></i>${L.short}</button>`; }).join('')
+    const nf=Object.values(s.sl).filter(r=>r.f).length, why = i===S.cur?'' : s.trip?' · breaker!': s.down>0?' · offline': nf?` · ${nf} down`:''; return `<button class="tab ${i===S.cur?'on':''}" data-loc="${i}"><i class="dot ${ts[i]}"></i>${L.short}${why}</button>`; }).join('')
     + `<button class="tab re" id="reBtn" aria-label="Recenter camera"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>`;
 }
 function meter(lb,val,pct,col,note,noteCls){ return `<div class="mt"><div class="lb">${lb}${note?`<em class="${noteCls||''}">${note}</em>`:''}</div><b>${val}</b><div class="bar"><i style="width:${clamp(pct,0,1)*100}%;background:${col}"></i></div></div>`; }
@@ -1399,7 +1458,7 @@ function renderSide(){
   const gi=nextGoal(), g=goalReq(), p=goalProg(), ready=gi!==null&&p.every(v=>v>=1);
   let title, sub;
   if(gi===null){ title = S.rsi ? `Self-improving · compute ×${Math.min(25,1+S.rsiT/900).toFixed(1)}` : `Endgame: AI timeline ${S.ms}/${AIT.length} · challenges ${S.solved.length}/${GC.length}`; sub = 'Open the AI Lab to keep pushing'; }
-  else { title=`Next: ${LOCS[gi].n}`; sub=`${$f(S.life)} / ${$f(g.life)} earned · ${fmt(rate)} / ${fmt(g.rate)} tok/s${g.rep?` · ${S.rep.toFixed(1)} / ${g.rep}★`:''}`; }
+  else { title=`Next: ${LOCS[gi].n}`; sub=`${$f(S.life)} / ${$f(g.life)} earned · ${fmt(rate)} / ${fmt(g.rate)} tok/s${g.rep?` · ${S.rep.toFixed(1)} / ${g.rep}★`:''}`; const hn=goalHint(); if(hn&&!ready) sub+=`<br><span style="color:var(--amb)">${hn.s}</span>`; }
   const k=title+sub+ready+p.map(v=>v.toFixed(2)).join();
   if(k!==uiKey.goal){ uiKey.goal=k; const el=$('#goal'); el.classList.toggle('ready',ready);
     el.innerHTML=`<div class="gt"><div class="gh">${title}</div><div class="gs">${sub}</div><div class="gp">${p.map(v=>`<div class="bar"><i style="width:${v*100}%"></i></div>`).join('')}</div></div>${ready?'<span class="go">Move in</span>':''}`; }
@@ -1419,8 +1478,8 @@ function sheetKey(){
     case 'mach': { const r=s.sl[SH.sid]; return 'm'+SH.sid+i+(r?r.m+r.on+r.f:'x')+Math.round(s.T)+(S.money>=(r?repairCost(r.m):0))+LIVE[i].thr.toFixed(1); }
     case 'up': return 'up'+i+s.up.join()+LOCS[i].up.map(u=>S.money>=u.c?1:0).join('');
     case 'jobs': return 'jobs'+S.jobs.length+S.jobs.map(j=>j.n).join()+S.offers.map(o=>o.n+o.need).join()+slotsMax();
-    case 'ai': return 'ai'+E.ai+S.ms+(S.proj?S.proj.type+(S.proj.idx??S.proj.id)+!!S.proj.done:'')+S.models.length+S.solved.join()+hasGPU()+S.tech.length;
-    case 'goal': return 'goal'+goalProg().map(v=>v>=1).join()+(S.money>=((goalReq()||{}).cost||0));
+    case 'ai': return 'ai'+E.ai+S.ms+(S.proj?S.proj.type+(S.proj.idx??S.proj.id)+!!S.proj.done:'')+S.models.length+S.solved.join()+hasGPU()+S.tech.length+(S.models[0]?Math.floor(Math.exp(-S.models[0].age/2400)*10):'');
+    case 'goal': return 'goal'+goalProg().map(v=>v>=1).join()+(S.money>=((goalReq()||{}).cost||0))+((goalHint()||{}).s||'');
     case 'menu': return 'menu'+paused+(SH.confirm||'')+Math.floor((Date.now()-lastSave)/5000);
     default: return SH.type+(SH.confirm||'');
   }
@@ -1457,8 +1516,8 @@ function renderSheet(){
     h=`<p class="lead">Cooling ${fmt(st.diss)} W per °C · power ${fW(st.pw)} · network ${fmt(st.bw)} tok/s</p>`;
     const own=L.up.filter(u=>s.up.includes(u.id)), rest=L.up.filter(u=>!s.up.includes(u.id));
     h+=rest.map(u=>{ const lock=u.req&&!s.up.includes(u.req), ok=S.money>=u.c;
-      const btn= lock?`<button class="btn" disabled>Needs ${UPI[i][u.req].n.split(' ').slice(0,2).join(' ')}</button>`:`<button class="btn" data-act="upg" data-u="${u.id}" ${ok?'':'disabled'}>${$f(u.c)}</button>`;
-      return itemRow(u.n,'',u.d,btn); }).join('');
+      const btn= lock?`<button class="btn" disabled>${$f(u.c)}</button>`:`<button class="btn" data-act="upg" data-u="${u.id}" ${ok?'':'disabled'}>${$f(u.c)}</button>`;
+      return itemRow(u.n,'',u.d+(lock?`<br><b style="color:var(--amb)">Needs ${UPI[i][u.req].n} first</b>`:''),btn); }).join('');
     if(own.length) h+=`<div class="sec"><span>Owned</span><span>${own.length}/${L.up.length}</span></div>`+own.map(u=>itemRow(u.n,'<span class="tag">owned</span>',u.d,'')).join('');
   }
   else if(SH.type==='jobs'){
@@ -1474,7 +1533,7 @@ function renderSheet(){
       const fz = f>=1.2?'very likely':f>=.95?'likely':f>=.7?'tight':'unlikely';
       return itemRow(o.n,`<span class="tag ${o.k==='Risky'?'bad':o.k==='Easy'?'':'amb'}">${o.k}</span>`,
         `${fmt(o.need)} tokens in ${o.dur}s · needs ${fmt(needR)} tok/s · +${fmt(o.tp)} TP${o.rf<0?` · fail: reputation ${o.rf}`:''}`,
-        `<button class="btn" data-act="take" data-k="${k}" ${S.jobs.length>=mx?'disabled':''}>${$f(o.pay)}</button>`,
+        `<button class="btn" data-act="take" data-k="${k}" ${S.jobs.length>=mx?'disabled':''}>Take · +${$f(o.pay)}</button>`,
         `<div class="fz"><span>Odds: ${fz}</span><div class="bar"><i style="width:${Math.min(100,f*80)}%;background:${f>=1?'var(--go)':f>=.7?'var(--amb)':'var(--bad)'}"></i></div></div>`); }).join('');
     h+=`<div class="row"><button class="btn alt" data-act="reroll">Get new offers</button></div>`;
   }
@@ -1485,21 +1544,28 @@ function renderSheet(){
       const P=S.proj;
       h=`<div class="sec"><span>Compute for the active project</span><span id="allocV">${Math.round(S.alloc*100)}%</span></div><input type="range" id="alloc" min="0" max="90" step="5" value="${Math.round(S.alloc*100)}" aria-label="Compute share for training">`;
       h+=`<p class="lead">Training uses raw compute, so it skips your network cap. Whatever you divert is not sold.</p>`;
+      h+=`<details class="guide" ${S.models.length?'':'open'}><summary>How the AI Lab works</summary><ol>
+        <li><b>Train</b> a step of the AI timeline with part of your compute (slider above).</li>
+        <li><b>Launch</b> it. It becomes a product that earns money every second on its own, even when your network is maxed.</li>
+        <li><b>Products fade.</b> Rivals catch up, so a product's revenue halves about every ${fT(2400*Math.LN2)}.</li>
+        <li><b>Next step</b> on the timeline makes a much bigger product. <b>New version</b> retrains your latest step for 40% of the cost: +10% quality and full revenue again.</li>
+        <li>Every launch also adds a little reputation.</li></ol></details>`;
+      const adv=aiAdvice(); if(adv) h+=`<div class="advice"><b>Best move now:</b> ${adv}</div>`;
       if(P){ const done=P.done;
         h+=`<div class="proj"><div class="nm" style="font-weight:600">${projName()}${done?' · ready':''}</div><div class="fz"><span id="pjt">${fmt(P.got)} / ${fmt(P.need)}</span><div class="bar"><i id="pjb" style="width:${Math.min(100,P.got/P.need*100)}%"></i></div></div><div class="fz"><span id="pje"></span></div>
           <div class="row">${done?`<button class="btn cu" data-act="launch">Launch ${S.series||'Nimbus'} ${AIT[P.idx].prod}</button>`:''}<button class="btn alt" data-act="cancel">${done?'Scrap it':'Cancel'}</button></div></div>`; }
       // timeline
       h+=`<div class="sec"><span>AI timeline</span><span>${S.ms}/${AIT.length}</span></div>`;
       h+=AIT.map((a,k)=>{
-        if(k<S.ms) return itemRow(`${a.n}`,`<span class="tag">${a.yr}</span>`,`Shipped: ${S.series||'Nimbus'} ${a.prod}`, k===S.ms-1?`<button class="btn alt" data-act="ver" ${P?'disabled':''}>New version</button>`:'');
-        if(k===S.ms){ const lk=msLock(k); return `<div class="proj">`+itemRow(`${a.n}`,`<span class="tag cu">${a.yr}</span>`,`${a.d}<br>${fmt(a.need)} training tokens · launches ${S.series||'Nimbus'} ${a.prod}, about ${$f(a.rev*(1+k*.35))}/s${lk?`<br><b style="color:var(--amb)">${lk}</b>`:''}`,`<button class="btn cu" data-act="ms" ${P||lk?'disabled':''}>Train</button>`)+`</div>`; }
+        if(k<S.ms) return itemRow(`${a.n}`,`<span class="tag">${a.yr}</span>`,`Shipped: ${S.series||'Nimbus'} ${a.prod}${k===S.ms-1?`<br>New version: ${fmt(a.need*.4)} training tokens, earns about ${$f(estRev(k,(S.ver[k]||1)+1))}/s at launch`:''}`, k===S.ms-1?`<button class="btn alt" data-act="ver" ${P?'disabled':''}>New version</button>`:'');
+        if(k===S.ms){ const lk=msLock(k); return `<div class="proj">`+itemRow(`${a.n}`,`<span class="tag cu">${a.yr}</span>`,`${a.d}<br>${fmt(a.need)} training tokens · launches ${S.series||'Nimbus'} ${a.prod}, about ${$f(estRev(k,1))}/s${lk?`<br><b style="color:var(--amb)">${lk}</b>`:''}`,`<button class="btn cu" data-act="ms" ${P||lk?'disabled':''}>Train</button>`)+`</div>`; }
         if(k<=S.ms+2) return itemRow(`<span style="color:var(--mut)">${a.n}</span>`,`<span class="tag mut">${a.yr}</span>`,`${a.d}`,'');
         return '';
       }).join('');
       if(S.ms+3<AIT.length) h+=`<p class="lead">…and ${AIT.length-S.ms-3} more steps toward the future.</p>`;
       h+=`<div class="sec"><span>Model family name</span></div><input type="text" id="series" maxlength="18" value="${(S.series||'').replace(/[<>"&]/g,'')}" aria-label="Model family name">`;
       if(S.models.length){ h+=`<div class="sec"><span>Your products</span><span>${$f(modelInc)}/s total</span></div>`;
-        h+=S.models.map((m,k)=>itemRow(m.n,`<span class="tag cu">q ${m.q.toFixed(2)}</span>`,`<span id="mr${k}">${$f(modelRev(m))}/s · launched ${fT(m.age)} ago</span>`,'')).join(''); }
+        h+=S.models.map((m,k)=>itemRow(m.n,`<span class="tag cu">q ${m.q.toFixed(2)}</span>`,`<span id="mr${k}">${$f(modelRev(m))}/s · ${Math.round(Math.exp(-m.age/2400)*100)}% of launch · ${fT(m.age)} ago</span>`,'')).join(''); }
       h+=`<p class="lead" style="margin-top:12px">Product revenue fades as rivals catch up, so ship new versions. From the chat era on, controversies can strike.</p>`;
       const vis=GC.filter(g=>S.ms>g.ms-2 || S.solved.includes(g.id));
       if(vis.length){
@@ -1517,7 +1583,7 @@ function renderSheet(){
     const gi=nextGoal(), g=goalReq(), p=goalProg(), ready=gi!==null&&p.every(v=>v>=1);
     if(gi===null){ t='Endgame'; h=`<p class="lead">You own every site in this version. Push the AI timeline into the future, crack the Grand Challenges, solve Provable alignment, then attempt recursive self-improvement.</p><div class="kv"><div><span>AI timeline</span><b>${S.ms} / ${AIT.length}</b></div><div><span>Challenges solved</span><b>${S.solved.length} / ${GC.length}</b></div></div><div class="row"><button class="btn cu" data-act="openai">Open AI Lab</button></div>`; }
     else { t=LOCS[gi].n; h=`<p class="lead">${g.blurb}</p><div class="kv"><div><span>Lifetime earnings</span><b>${$f(S.life)} / ${$f(g.life)}</b></div><div><span>Token rate</span><b>${fmt(rate)} / ${fmt(g.rate)}</b></div>${g.rep?`<div><span>Reputation</span><b>${S.rep.toFixed(1)} / ${g.rep}★</b></div>`:''}<div><span>Move-in cost</span><b>${$f(g.cost)}</b></div></div>
-      <div class="row"><button class="btn" data-act="move" data-l="${gi}" ${ready&&S.money>=g.cost?'':'disabled'}>${ready?`Move in · ${$f(g.cost)}`:'Goals not met yet'}</button></div><p class="lead">Your current sites keep running after you move. Switch between them with the tabs.</p>`; }
+      ${(()=>{const hn=goalHint(); return hn&&!ready?`<p class="lead" style="color:var(--amb)">${hn.l}</p>`:'';})()}<div class="row"><button class="btn" data-act="move" data-l="${gi}" ${ready&&S.money>=g.cost?'':'disabled'}>${ready?`Move in · ${$f(g.cost)}`:'Goals not met yet'}</button></div><p class="lead">Your current sites keep running after you move. Switch between them with the tabs.</p>`; }
   }
   else if(SH.type==='menu'){
     t='Menu';
@@ -1546,7 +1612,7 @@ function renderSheet(){
 function liveUpdate(){
   if(!SH) return;
   if(SH.type==='jobs'){ S.jobs.forEach((j,k)=>{ const a=document.getElementById('jb'+k), b=document.getElementById('jt'+k), c=document.getElementById('jl'+k), d=document.getElementById('jlb'+k); if(a) a.style.width=Math.min(100,j.got/j.need*100)+'%'; if(b) b.textContent=`${fmt(j.got)} / ${fmt(j.need)}`; if(c) c.textContent=`${Math.ceil(j.left)}s left`; if(d) d.style.width=Math.max(0,j.left/j.dur*100)+'%'; }); const o=document.getElementById('offT'); if(o) o.textContent=`new offers in ${Math.ceil(S.offerT)}s`; }
-  if(SH.type==='ai') S.models.forEach((m,k)=>{ const e=document.getElementById('mr'+k); if(e) e.textContent=`${$f(modelRev(m))}/s · launched ${fT(m.age)} ago`; });
+  if(SH.type==='ai') S.models.forEach((m,k)=>{ const e=document.getElementById('mr'+k); if(e) e.textContent=`${$f(modelRev(m))}/s · ${Math.round(Math.exp(-m.age/2400)*100)}% of launch · ${fT(m.age)} ago`; });
   if(SH.type==='ai' && S.proj){ const P=S.proj, a=document.getElementById('pjb'), b=document.getElementById('pjt'), c=document.getElementById('pje');
     if(a) a.style.width=Math.min(100,P.got/P.need*100)+'%'; if(b) b.textContent=`${fmt(P.got)} / ${fmt(P.need)}`;
     if(c){ const sp=trainRate*(P.type==='gc'?Math.max(1,bestQ()):1); c.textContent = P.done?'Done.': sp>0 ? `About ${fT((P.need-P.got)/sp)} left at ${fmt(sp)}/s` : 'Raise the compute share to make progress.'; } }
@@ -1604,12 +1670,12 @@ function chipXY(t){ return {x:OX+t.c*TW, y:OY+t.r*THh}; }
 function tState(t){ if(has(t.id)) return 'own'; if(!(t.req||[]).every(has)) return 'lock'; return S.tp>=t.x?'buy':'avail'; }
 function wrap2(s){ if(s.length<=17) return [s]; const w=s.split(' '); let a='',b=''; for(const x of w){ if((a+' '+x).trim().length<=17 && !b) a=(a+' '+x).trim(); else b=(b+' '+x).trim(); } return [a,b]; }
 function renderTree(){
-  const W=OX*2+12*TW-(TW-CW), H=OY+7*THh+20;
+  const mc=Math.max(...TECH.map(t=>t.c)), mr=Math.max(...TECH.map(t=>t.r)), W=OX*2+(Math.max(mc+1,ERAS.length*ERA_COLS))*TW-(TW-CW), H=OY+(mr+1)*THh+20;
   let s=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
   <defs><pattern id="pcb" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="rgba(120,200,150,.06)" stroke-width="1"/></pattern>
   <filter id="gl"><feGaussianBlur stdDeviation="2.5"/></filter></defs>
   <rect width="${W}" height="${H}" fill="#08281a"/><rect width="${W}" height="${H}" fill="url(#pcb)"/>`;
-  ERAS.forEach((e,k)=>{ const x=OX+k*2*TW-12; s+=`<text x="${x+6}" y="28" fill="rgba(235,245,238,.75)" font-family="Chakra Petch" font-size="15" font-weight="700">${e.toUpperCase()}</text><text x="${x+6}" y="46" fill="rgba(235,245,238,.4)" font-family="Inter" font-size="11">ERA ${k+1}</text>`; if(k) s+=`<line x1="${x}" y1="12" x2="${x}" y2="${H-10}" stroke="rgba(235,245,238,.12)" stroke-dasharray="4 6"/>`; });
+  ERAS.forEach((e,k)=>{ const x=OX+k*ERA_COLS*TW-12; s+=`<text x="${x+6}" y="28" fill="rgba(235,245,238,.75)" font-family="Chakra Petch" font-size="15" font-weight="700">${e.toUpperCase()}</text><text x="${x+6}" y="46" fill="rgba(235,245,238,.4)" font-family="Inter" font-size="11">ERA ${k+1}</text>`; if(k) s+=`<line x1="${x}" y1="12" x2="${x}" y2="${H-10}" stroke="rgba(235,245,238,.12)" stroke-dasharray="4 6"/>`; });
   // traces
   for(const t of TECH){ const b=chipXY(t); (t.req||[]).forEach((rid,k)=>{ const a=chipXY(TI[rid]); const lit=has(rid);
     const x1=a.x+CW, y1=a.y+CH/2+(k?6:0)*0, x2=b.x, y2=b.y+CH/2+((t.req.length>1)?(k?8:-8):0), mx=x2-16-k*8;
