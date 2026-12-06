@@ -109,11 +109,11 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--info);outline-o
   <button class="ib" id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <button class="ib" id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 24 24" id="pauseIco"><path d="M9 6v12M15 6v12"/></svg></button>
   <div class="stats">
-    <div class="st money"><b id="vMoney">$0</b><span>cash</span></div>
-    <div class="st"><b id="vTok">0</b><span>tokens/s</span></div>
-    <div class="st"><b id="vInc">$0</b><span>income/s</span></div>
-    <div class="st tp"><b id="vTp">0</b><span>tech points</span></div>
-    <div class="st"><b id="vRep">1.0</b><span>reputation</span></div>
+    <div class="st money"><b id="vMoney">$0</b><span data-s="cash">cash</span></div>
+    <div class="st"><b id="vTok">0</b><span data-s="tok/s">tokens/s</span></div>
+    <div class="st"><b id="vInc">$0</b><span data-s="$/s">income/s</span></div>
+    <div class="st tp"><b id="vTp">0</b><span data-s="TP">tech points</span></div>
+    <div class="st"><b id="vRep">1.0</b><span data-s="rep">reputation</span></div>
   </div>
 </header>
 <div id="saved">Saved</div>
@@ -156,7 +156,10 @@ body.tree-open #tdet{padding-bottom:calc(var(--sa-b) + 84px)}
   .st{min-width:0;padding:4px 5px 5px}
   .st b{font-size:13px;overflow:hidden;text-overflow:ellipsis}
   .st.money b{font-size:14px}
-  .st span{font-size:9.5px;display:block;overflow:hidden;text-overflow:ellipsis}
+  .st span{font-size:0;display:block}
+  .st span::after{content:attr(data-s);font-size:10px}
+  #top .ib{width:38px}
+  .st b,.st.money b{font-size:12.5px;text-overflow:clip}
   #meters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}
   .mt{width:auto;min-width:0;padding:5px 7px 6px}
   .mt .lb{overflow:hidden}
@@ -713,6 +716,9 @@ function simTick(dt){
     if(L.hh){
       const nz = powered?st.nz:0;
       if(nz>st.nzLim) s.tol -= (nz-st.nzLim)*.12*dt; else s.tol=Math.min(100, s.tol+.3*dt*(E.hh?2:1));
+      if(nz>st.nzLim && s.tol<50 && !s.nzW){ s.nzW=1; const j=LOCS.findIndex((M2,k)=>k>i&&LS(k).un&&(!M2.hh||M2.nzLim>st.nzLim));
+        toast(`${L.short} is too loud for your household: noise ${nz.toFixed(1)}, they put up with ${st.nzLim}. Power off or sell loud machines, buy quieting upgrades${j>0?`, or build in the ${LOCS[j].short.toLowerCase()} instead`:''}.`,'bad', j>0?{label:`Go to ${LOCS[j].short}`,fn:()=>{ closeSheet(); showRoom(j); }}:undefined); }
+      if(s.tol>90) s.nzW=0;
       if(s.tol<=0){ s.tol=45; s.down=30; toast(`${L.short}: your household pulled the plug. Too loud! Back in 30 s.`,'bad'); }
     }
     const tf = s.T>40 ? 1+(s.T-40)*.45 : 1;
@@ -845,6 +851,9 @@ function goalReq(){ const i=nextGoal(); return i===null?null:LOCS[i].unlock; }
 function goalHint(){
   const g=goalReq(); if(!g) return null; const p=goalProg();
   if(p[1]<1){ const i=S.cur, s=LS(i), st=LIVE[i].st||locStats(i), R=ROOMS[i];
+    let nw=-1; LOCS.forEach((L2,k)=>{ if(LS(k).un) nw=k; });
+    if(nw>=0 && nw!==i && ROOMS[nw]){ const free=ROOMS[nw].slots.filter(x=>!LS(nw).sl[x.id]&&slotOpen(nw,x)).length;
+      if(free>0) return {s:`Build in the ${LOCS[nw].short.toLowerCase()}: ${free} empty spots`, l:`${LOCS[nw].n} has ${free} empty spots with its own power, cooling, network${LOCS[nw].hh?' and a much higher noise limit':''}. Tap the ${LOCS[nw].short} tab and install machines there. Your ${LOCS[i].short.toLowerCase()} keeps running too.`}; }
     if(st.comp*.95>st.bw) return {s:`Network cap (${fmt(st.bw)} tok/s) is limiting you`, l:`Your machines make more tokens than your network can sell (cap ${fmt(st.bw)} tok/s). Buy a network upgrade in Upgrades.`};
     if(R && !R.slots.some(x=>!s.sl[x.id]&&slotOpen(i,x))) return {s:'Every spot is full: upgrade or swap machines', l:'Every spot is full. Tap a weak machine and sell it to make room for a faster one, or buy an upgrade that adds space.'};
     return {s:'Install more or faster machines', l:'Install more or faster machines: tap a glowing outline.'}; }
@@ -1561,7 +1570,7 @@ function renderMeters(){
   let h = meter('Temperature', s.T.toFixed(1)+'°C', (s.T-12)/40, Tc, LIVE[i].thr<1?'throttling':'', s.T>44?'bad':'');
   h += meter('Power', `${fW(load)} / ${fW(st.pw)}`, lp, s.trip?'var(--bad)':lp>.85?'var(--amb)':'var(--go)', s.trip?'TRIPPED':lp>.85?'near limit':'', s.trip?'bad':'');
   h += meter('Network', `${fmt(used)} / ${fmt(st.bw)}`, bwp, bwp>.98?'var(--amb)':'var(--info)', S.ddos>0&&!E.ddos?'DDoS':bwp>.98&&st.comp>0?'maxed':'', 'bad');
-  if(L.hh) h += meter('Household', Math.round(s.tol)+'%', s.tol/100, s.tol<30?'var(--bad)':s.tol<60?'var(--amb)':'var(--go)', st.nz>st.nzLim&&!s.trip?'too loud':'', s.tol<30?'bad':'');
+  if(L.hh){ const loud=st.nz>st.nzLim&&!s.trip; h += meter(loud?`Noise <b style="display:inline;font:inherit;margin:0;color:var(--bad)">${st.nz.toFixed(1)}/${st.nzLim}</b>`:'Household', Math.round(s.tol)+'%'+(loud?' patience':''), s.tol/100, s.tol<30?'var(--bad)':s.tol<60?'var(--amb)':'var(--go)', '', s.tol<30?'bad':''); }
   if(L.rent) h += meter('Rent', $f(L.rent+.003*LIVE[i].load)+'/s', 0, 'var(--amb)');
   h += meter('Uptime', (s.upt*100).toFixed(1)+'%', s.upt, s.upt<.95?'var(--amb)':'var(--go)', s.down>0?`offline ${Math.ceil(s.down)}s`:'', 'bad');
   $('#meters').innerHTML = h;
@@ -1633,7 +1642,7 @@ function renderSheet(){
   else if(SH.type==='up'){
     t=`${L.short} upgrades`;
     const st=LIVE[i].st||locStats(i);
-    h=`<p class="lead">Cooling ${fmt(st.diss)} W per °C · power ${fW(st.pw)} · network ${fmt(st.bw)} tok/s</p>`;
+    h=`<p class="lead">Cooling ${fmt(st.diss)} W per °C · power ${fW(st.pw)} · network ${fmt(st.bw)} tok/s${L.hh?` · noise ${st.nz.toFixed(1)} / ${st.nzLim} allowed`:''}</p>`;
     const own=L.up.filter(u=>s.up.includes(u.id)), rest=L.up.filter(u=>!s.up.includes(u.id));
     h+=rest.map(u=>{ const lock=u.req&&!s.up.includes(u.req), ok=S.money>=u.c;
       const btn= lock?`<button class="btn" disabled>${$f(u.c)}</button>`:`<button class="btn" data-act="upg" data-u="${u.id}" ${ok?'':'disabled'}>${$f(u.c)}</button>`;
