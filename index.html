@@ -215,7 +215,8 @@ body.tree-open #tdet{padding-bottom:calc(var(--sa-b) + 84px)}
 .sec{font:600 12px Inter;color:var(--mut);margin:16px 0 2px;display:flex;justify-content:space-between}
 .help p{color:#c9d3da;font-size:14px;margin:8px 0}
 .help b{color:var(--ink)}
-.fz{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut);margin-top:4px}
+.fz{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut);margin-top:4px;font-variant-numeric:tabular-nums}
+.fz span{flex:none;white-space:nowrap}
 .fz .bar{flex:1;margin:0}
 input[type=range]{width:100%;accent-color:var(--cu);height:32px}
 input[type=text]{width:100%;min-height:44px;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.05)}
@@ -1646,7 +1647,7 @@ function renderSheet(){
     h+=`<div class="sec"><span>Active</span><span>${S.jobs.length}/${mx} slots</span></div>`;
     if(!S.jobs.length) h+='<p class="lead">No active contracts.</p>';
     h+=S.jobs.map((j,k)=>itemRow(j.n,`<span class="tag ${j.k==='Risky'?'bad':j.k==='Easy'?'':'amb'}">${j.k}</span>`,`pays ${$f(j.pay)} · +${fmt(j.tp)} TP`,`<button class="btn alt" data-act="drop" data-k="${k}">Drop</button>`,
-      `<div class="fz"><span id="jt${k}">${fmt(j.got)} / ${fmt(j.need)}</span><div class="bar"><i id="jb${k}" style="width:${Math.min(100,j.got/j.need*100)}%;background:var(--info)"></i></div></div><div class="fz"><span id="jl${k}">${Math.ceil(j.left)}s left</span><div class="bar"><i id="jlb${k}" style="width:${j.left/j.dur*100}%;background:var(--amb)"></i></div></div>`)).join('');
+      `<div class="fz"><span id="jt${k}" style="min-width:${Math.max(4,fmt(j.need).length)+3+fmt(j.need).length}ch">${fmt(j.got)} / ${fmt(j.need)}</span><div class="bar"><i id="jb${k}" style="width:${Math.min(100,j.got/j.need*100)}%;background:var(--info)"></i></div></div><div class="fz"><span id="jl${k}" style="min-width:${(Math.ceil(j.dur)+'s left').length}ch">${Math.ceil(j.left)}s left</span><div class="bar"><i id="jlb${k}" style="width:${j.left/j.dur*100}%;background:var(--amb)"></i></div></div>`)).join('');
     h+=`<div class="sec"><span>Offers</span><span id="offT">new offers in ${Math.ceil(S.offerT)}s</span></div>`;
     h+=S.offers.map((o,k)=>{ const per=S.jobs.length+1, my=sellRate/per, needR=o.need/o.dur, f=my/needR;
       const fz = f>=1.2?'very likely':f>=.95?'likely':f>=.7?'tight':'unlikely';
