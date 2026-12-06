@@ -14,6 +14,7 @@ Short status for the next session. Old history goes in HISTORY.md (search it, do
 - Contract buttons read "Take · +$28". Locked upgrades show price; "Needs X first" moved into the description.
 - Max 2 toasts at once. Rival-model event half as likely.
 - Phone (<900px): stats in a 5-column grid, meters in a 3-column grid, toasts moved below them.
+- Tech tree closes from the same Tech button (dock stays on top of the tree), Escape, or any other dock button.
 - AI Lab: "How the AI Lab works" box, "Best move now" advice (`aiAdvice()`), revenue estimates (`estRev()`), "% of launch" on products, one toast when the newest product halves.
 - Closet basket is now a slatted plastic laundry basket with clothes.
 - Tech tree: 7 eras x 4 columns (`ERA_COLS`), 107 nodes (72 new, existing costs from era 3 up raised 1.3x). Board sized from TECH extents.
@@ -25,7 +26,7 @@ Short status for the next session. Old history goes in HISTORY.md (search it, do
 - Was: stuck in the Basement in every run. Might now be a bit fast (rep climbs to 5 stars); owner to judge.
 
 ## Open ideas
-- Tidy tech tree traces that pass through chips (era 5).
+- Tech tree: done (era looks, routed traces). Long wires to far chips can still look busy.
 - Save the play bot as tools/playtest.js.
 
 ## Testing
