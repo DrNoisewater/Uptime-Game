@@ -148,6 +148,7 @@ body.sheet-open #side{display:none}
 .toast button{flex:none;min-height:36px;padding:0 12px;border-radius:8px;border:0;background:var(--ink);color:#0b0e12;font-weight:600;font-size:13px}
 @keyframes tin{from{opacity:0;transform:translateY(-6px)}}
 @media(min-width:900px){#toasts{top:calc(var(--sa-t) + 70px)}}
+body.tree-open #toasts{top:auto;bottom:110px}
 @media(max-width:899px){
   .stats{flex:1;min-width:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));overflow:visible}
   .st{min-width:0;padding:4px 5px 5px}
@@ -1784,33 +1785,105 @@ const TW=150, THh=86, CW=128, CH=56, OX=28, OY=70;
 let tsel=null;
 function chipXY(t){ return {x:OX+t.c*TW, y:OY+t.r*THh}; }
 function tState(t){ if(has(t.id)) return 'own'; if(!(t.req||[]).every(has)) return 'lock'; return S.tp>=t.x?'buy':'avail'; }
-function wrap2(s){ if(s.length<=17) return [s]; const w=s.split(' '); let a='',b=''; for(const x of w){ if((a+' '+x).trim().length<=17 && !b) a=(a+' '+x).trim(); else b=(b+' '+x).trim(); } return [a,b]; }
+function wrap2(s){ if(s.length<=15) return [s]; const w=s.split(' '); let a='',b=''; for(const x of w){ if((a+' '+x).trim().length<=15 && !b) a=(a+' '+x).trim(); else b=(b+' '+x).trim(); } return [a,b]; }
+// Era looks: the board starts as hobby perfboard and ends as a photonic substrate.
+const ERA_LOOK = [
+  {bg:'#2b2112', pat:'perf',  trW:4,   on:'#e0b15a', off:'#5a4526', pkg:'dip',   body:'#14110b', tx:'#f1e4c8'},
+  {bg:'#0b3a22', pat:'grid',  trW:3.5, on:'#e0b15a', off:'#1f6a42', pkg:'dip',   body:'#0c1a12', tx:'#e6efe9'},
+  {bg:'#08301d', pat:'fine',  trW:3,   on:'#e8bd62', off:'#1c5a3a', pkg:'soic',  body:'#0b1510', tx:'#e6efe9'},
+  {bg:'#062824', pat:'via',   trW:2.6, on:'#eec46c', off:'#1a5049', pkg:'qfp',   body:'#0a1414', tx:'#e3efee'},
+  {bg:'#0b1416', pat:'dots',  trW:2.2, on:'#f2cc78', off:'#24413f', pkg:'bga',   body:'#121a1c', tx:'#e9eef0'},
+  {bg:'#0a1230', pat:'hex',   trW:2,   on:'#5ad6f5', off:'#22386a', pkg:'lid',   body:'#1a2236', tx:'#e8f0ff'},
+  {bg:'#150b2c', pat:'stars', trW:2,   on:'#b48cff', off:'#3a2a66', pkg:'glass', body:'#1c1238', tx:'#f0e8ff'},
+];
+const eraOf = c => Math.min(ERA_LOOK.length-1, Math.floor(c/ERA_COLS));
+// Path through points with 45-degree chamfered corners, like PCB routing.
+function chamfer(pts, r=6){
+  let d=`M${pts[0][0]} ${pts[0][1]}`;
+  for(let k=1;k<pts.length-1;k++){ const [px,py]=pts[k-1], [x,y]=pts[k], [nx,ny]=pts[k+1];
+    const l1=Math.hypot(x-px,y-py), l2=Math.hypot(nx-x,ny-y), rr=Math.min(r,l1/2,l2/2);
+    if(rr<1){ d+=` L${x} ${y}`; continue; }
+    d+=` L${x-(x-px)/l1*rr} ${y-(y-py)/l1*rr} L${x+(nx-x)/l2*rr} ${y+(ny-y)/l2*rr}`; }
+  const e=pts[pts.length-1]; return d+` L${e[0]} ${e[1]}`;
+}
 function renderTree(){
-  const mc=Math.max(...TECH.map(t=>t.c)), mr=Math.max(...TECH.map(t=>t.r)), W=OX*2+(Math.max(mc+1,ERAS.length*ERA_COLS))*TW-(TW-CW), H=OY+(mr+1)*THh+20;
-  let s=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
-  <defs><pattern id="pcb" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="rgba(120,200,150,.06)" stroke-width="1"/></pattern>
-  <filter id="gl"><feGaussianBlur stdDeviation="2.5"/></filter></defs>
-  <rect width="${W}" height="${H}" fill="#08281a"/><rect width="${W}" height="${H}" fill="url(#pcb)"/>`;
-  ERAS.forEach((e,k)=>{ const x=OX+k*ERA_COLS*TW-12; s+=`<text x="${x+6}" y="28" fill="rgba(235,245,238,.75)" font-family="Chakra Petch" font-size="15" font-weight="700">${e.toUpperCase()}</text><text x="${x+6}" y="46" fill="rgba(235,245,238,.4)" font-family="Inter" font-size="11">ERA ${k+1}</text>`; if(k) s+=`<line x1="${x}" y1="12" x2="${x}" y2="${H-10}" stroke="rgba(235,245,238,.12)" stroke-dasharray="4 6"/>`; });
-  // traces
-  for(const t of TECH){ const b=chipXY(t); (t.req||[]).forEach((rid,k)=>{ const a=chipXY(TI[rid]); const lit=has(rid);
-    const x1=a.x+CW, y1=a.y+CH/2+(k?6:0)*0, x2=b.x, y2=b.y+CH/2+((t.req.length>1)?(k?8:-8):0), mx=x2-16-k*8;
-    const d=`M${x1} ${y1} H${mx} V${y2} H${x2}`;
-    s+=`<path d="${d}" fill="none" stroke="${lit?'#e0b15a':'#1f5a3c'}" stroke-width="${lit?3:2.5}" stroke-linejoin="round"/>`;
-    s+=`<circle cx="${mx}" cy="${y1}" r="3.5" fill="#08281a" stroke="${lit?'#e0b15a':'#1f5a3c'}" stroke-width="2"/><circle cx="${mx}" cy="${y2}" r="3.5" fill="#08281a" stroke="${lit?'#e0b15a':'#1f5a3c'}" stroke-width="2"/>`;
-  }); }
-  // chips
-  for(const t of TECH){ const {x,y}=chipXY(t), st=tState(t), on=tsel===t.id;
-    const stroke = st==='own'?'#e0b15a':st==='buy'?'#5ef29b':st==='avail'?'#4c8a6a':'#2a4a3a';
-    const fill = st==='own'?'#2a2412':'#0d1712';
-    s+=`<g class="chip" data-t="${t.id}" opacity="${st==='lock'?.5:1}" tabindex="0" role="button" aria-label="${t.n}">`;
-    for(let k=0;k<6;k++){ s+=`<rect x="${x+10+k*20}" y="${y-5}" width="8" height="6" fill="#9aa3a0"/><rect x="${x+10+k*20}" y="${y+CH-1}" width="8" height="6" fill="#9aa3a0"/>`; }
-    if(on) s+=`<rect x="${x-4}" y="${y-4}" width="${CW+8}" height="${CH+8}" rx="8" fill="none" stroke="#5ad6f5" stroke-width="2"/>`;
+  const mc=Math.max(...TECH.map(t=>t.c)), mr=Math.max(...TECH.map(t=>t.r)), cols=Math.max(mc+1,ERAS.length*ERA_COLS);
+  const W=OX*2+cols*TW-(TW-CW), H=OY+(mr+1)*THh+20, GX=TW-CW, GY=THh-CH;
+  const eraX = k => k===0?0:OX+k*ERA_COLS*TW-GX/2;
+  let s=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg"><defs>
+  <pattern id="p-perf" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="1.6" fill="#120d06"/><circle cx="6" cy="6" r="2.6" fill="none" stroke="rgba(224,177,90,.12)"/></pattern>
+  <pattern id="p-grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="rgba(120,220,150,.07)"/></pattern>
+  <pattern id="p-fine" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="rgba(120,220,150,.06)"/></pattern>
+  <pattern id="p-via" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M0 24L24 0" stroke="rgba(120,220,200,.05)"/><circle cx="12" cy="12" r="1.2" fill="rgba(200,220,210,.08)"/></pattern>
+  <pattern id="p-dots" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r=".8" fill="rgba(220,170,90,.09)"/></pattern>
+  <pattern id="p-hex" width="18" height="10.4" patternUnits="userSpaceOnUse"><path d="M0 5.2L3 0H9L12 5.2L9 10.4H3Z" fill="none" stroke="rgba(90,170,255,.07)"/></pattern>
+  <pattern id="p-stars" width="40" height="40" patternUnits="userSpaceOnUse"><circle cx="7" cy="9" r=".9" fill="rgba(200,170,255,.35)"/><circle cx="28" cy="22" r=".6" fill="rgba(200,170,255,.25)"/><circle cx="17" cy="34" r=".7" fill="rgba(160,200,255,.25)"/></pattern>
+  <linearGradient id="lid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a4660"/><stop offset=".5" stop-color="#1c2438"/><stop offset="1" stop-color="#2c3650"/></linearGradient>
+  <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a2a70" stop-opacity=".9"/><stop offset="1" stop-color="#120a2a" stop-opacity=".95"/></linearGradient>
+  <filter id="gl"><feGaussianBlur stdDeviation="2.5"/></filter><filter id="gl2"><feGaussianBlur stdDeviation="1.6"/></filter></defs>`;
+  // Board: one band per era, each with its own substrate and texture.
+  ERAS.forEach((e,k)=>{ const L=ERA_LOOK[k], x0=eraX(k), x1=k===ERAS.length-1?W:eraX(k+1);
+    s+=`<rect x="${x0}" y="0" width="${x1-x0}" height="${H}" fill="${L.bg}"/><rect x="${x0}" y="0" width="${x1-x0}" height="${H}" fill="url(#p-${L.pat})"/>`;
+    if(k===6) s+=`<circle cx="${(x0+x1)/2}" cy="${H*.45}" r="${(x1-x0)*.45}" fill="rgba(150,100,255,.07)" filter="url(#gl)"/>`;
+    if(k) s+=`<line x1="${x0}" y1="10" x2="${x0}" y2="${H-8}" stroke="rgba(235,245,238,.14)" stroke-dasharray="4 6"/>`;
+    s+=`<text x="${x0+(k?12:OX-4)}" y="28" fill="rgba(235,245,238,.8)" font-family="Chakra Petch" font-size="15" font-weight="700">${e.toUpperCase()}</text><text x="${x0+(k?12:OX-4)}" y="46" fill="rgba(235,245,238,.4)" font-family="Inter" font-size="11">ERA ${k+1}</text>`;
+    // Era decorations: mounting holes on the hobby boards, stitching vias on the later ones.
+    if(k<=1) [[x0+10,10],[x1-10,10],[x0+10,H-10],[x1-10,H-10]].forEach(([cx,cy])=>{ s+=`<circle cx="${cx}" cy="${cy}" r="5" fill="#05080a" stroke="rgba(224,177,90,.35)" stroke-width="2"/>`; });
+    if(k>=3){ const n=k*10; for(let j=0;j<n;j++){ const c=k*ERA_COLS+Math.floor(hash(e+j)*ERA_COLS), r=Math.floor(hash(e+j+'r')*(mr+2));
+      const vx=OX+c*TW-GX/2+(hash(e+j+'x')-.5)*6, vy=OY+r*THh-GY/2+(hash(e+j+'y')-.5)*8;
+      if(vx>x0+4&&vx<x1-4&&vy>56) s+=`<circle cx="${vx}" cy="${vy}" r="1.8" fill="none" stroke="${L.off}" stroke-width="1.2" opacity=".8"/>`; } }
+  });
+  // Routing: wires only run in the gaps between chips. Vertical runs use the column gap,
+  // long horizontal runs use the row gap next to the target row; each wire gets its own lane.
+  // Each gap holds a sorted list of lanes. Wires from the same source share one trunk lane.
+  const wires=[], G={};
+  const lane=(gap,key,ord)=>{ const g=(G[gap]=G[gap]||{}); if(!(key in g)) g[key]=ord; return key; };
+  for(const t of TECH){ const b=chipXY(t), n=(t.req||[]).length;
+    (t.req||[]).forEach((rid,k)=>{ const a=chipXY(TI[rid]), ra=TI[rid].r, ca=TI[rid].c;
+      const w={t, rid, k, lit:has(rid), era:eraOf(t.c), x1:a.x+CW, y1:a.y+CH/2, x2:b.x, y2:b.y+CH/2+(n>1?(k?9:-9):0)};
+      w.va=lane('v'+(ca+1),'s'+rid,ra);
+      if(t.c>ca+1){ w.lane=ra<=t.r?t.r:t.r+1; w.h=lane('h'+w.lane,'s'+rid,ca); w.vb=lane('v'+t.c,'d'+t.id+k,t.r+k*.1); }
+      wires.push(w); }); }
+  const off=(gap,key,span)=>{ const keys=Object.keys(G[gap]).sort((p,q)=>G[gap][p]-G[gap][q]), L=keys.length, i=keys.indexOf(key), sp=L>1?Math.min(4.5,span/(L-1)):0; return (i-(L-1)/2)*sp; };
+  for(const w of wires){ const ca=TI[w.rid].c;
+    const gA=OX+(ca+1)*TW-GX/2+off('v'+(ca+1),w.va,14);
+    let p; w.vias=[];
+    if(w.lane===undefined) p=[[w.x1,w.y1],[gA,w.y1],[gA,w.y2],[w.x2,w.y2]];
+    else { const ly=OY+w.lane*THh-GY/2+off('h'+w.lane,w.h,14), gB=OX+w.t.c*TW-GX/2+off('v'+w.t.c,w.vb,14);
+      p=[[w.x1,w.y1],[gA,w.y1],[gA,ly],[gB,ly],[gB,w.y2],[w.x2,w.y2]]; w.vias=[[gA,ly],[gB,ly]]; }
+    w.d=chamfer(p,5); }
+  // Unlit wires first, lit (researched source) wires on top.
+  for(const pass of [0,1]) for(const w of wires){ if(+w.lit!==pass) continue; const L=ERA_LOOK[w.era];
+    const col=w.lit?L.on:L.off, sw=L.trW*(w.lit?1:.85);
+    if(w.lit && w.era>=5) s+=`<path d="${w.d}" fill="none" stroke="${col}" stroke-width="${sw+3}" opacity=".35" filter="url(#gl2)"/>`;
+    s+=`<path d="${w.d}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if(w.era>=4) s+=`<path d="${w.d}" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="${Math.max(.6,sw-1.6)}"/>`;
+    if(w.era>=3) for(const [vx,vy] of w.vias) s+=`<circle cx="${vx}" cy="${vy}" r="${sw*.9+1}" fill="${L.bg}" stroke="${col}" stroke-width="1.3"/>`;
+    s+=`<circle cx="${w.x2}" cy="${w.y2}" r="${sw*.8+1}" fill="${col}"/>`; }
+  // Source pads.
+  const srcs=new Set(wires.map(w=>w.rid));
+  for(const id of srcs){ const t=TI[id], a=chipXY(t), L=ERA_LOOK[eraOf(t.c)]; s+=`<circle cx="${a.x+CW}" cy="${a.y+CH/2}" r="${L.trW*.8+1.5}" fill="${has(id)?L.on:L.off}"/>`; }
+  // Chips: package style follows the era (DIP, SOIC, QFP, BGA, lidded, photonic glass).
+  for(const t of TECH){ const {x,y}=chipXY(t), st=tState(t), on=tsel===t.id, L=ERA_LOOK[eraOf(t.c)], own=st==='own';
+    const stroke = own?L.on:st==='buy'?'#5ef29b':st==='avail'?'#6fa88a':'#3a4a44';
+    const pin='#a8b0ad';
+    s+=`<g class="chip" data-t="${t.id}" opacity="${st==='lock'?.55:1}" tabindex="0" role="button" aria-label="${t.n}">`;
+    if(L.pkg==='dip') for(let k=0;k<6;k++){ s+=`<rect x="${x+11+k*20}" y="${y-6}" width="8" height="7" rx="1" fill="${pin}"/><rect x="${x+11+k*20}" y="${y+CH-1}" width="8" height="7" rx="1" fill="${pin}"/>`; }
+    if(L.pkg==='soic') for(let k=0;k<10;k++){ s+=`<rect x="${x+9+k*11.6}" y="${y-4}" width="5" height="5" fill="${pin}"/><rect x="${x+9+k*11.6}" y="${y+CH-1}" width="5" height="5" fill="${pin}"/>`; }
+    if(L.pkg==='qfp'){ for(let k=0;k<14;k++){ s+=`<rect x="${x+8+k*8.4}" y="${y-4}" width="3" height="5" fill="${pin}"/><rect x="${x+8+k*8.4}" y="${y+CH-1}" width="3" height="5" fill="${pin}"/>`; } for(let k=0;k<4;k++){ s+=`<rect x="${x-4}" y="${y+10+k*11}" width="5" height="3" fill="${pin}"/><rect x="${x+CW-1}" y="${y+10+k*11}" width="5" height="3" fill="${pin}"/>`; } }
+    if(on) s+=`<rect x="${x-6}" y="${y-8}" width="${CW+12}" height="${CH+16}" rx="9" fill="none" stroke="#5ad6f5" stroke-width="2"/>`;
     if(st==='buy') s+=`<rect x="${x}" y="${y}" width="${CW}" height="${CH}" rx="5" fill="#5ef29b" opacity=".35" filter="url(#gl)"/>`;
-    s+=`<rect x="${x}" y="${y}" width="${CW}" height="${CH}" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
-    s+=`<circle cx="${x+10}" cy="${y+10}" r="3" fill="${st==='own'?'#5ef29b':st==='buy'?'#5ef29b':'#24352c'}"/>`;
-    const lines=wrap2(t.n); lines.forEach((ln,k)=>{ s+=`<text x="${x+20}" y="${y+16+k*14}" fill="${st==='own'?'#f3e2bd':'#e6efe9'}" font-size="12" font-weight="600">${ln}</text>`; });
-    s+=`<text x="${x+10}" y="${y+CH-8}" fill="${st==='own'?'#e0b15a':'#8fb5a0'}" font-size="11" font-family="Chakra Petch">${st==='own'?'INSTALLED':fmt(t.x)+' TP'}</text>`;
+    if(own && eraOf(t.c)>=5) s+=`<rect x="${x}" y="${y}" width="${CW}" height="${CH}" rx="6" fill="${L.on}" opacity=".25" filter="url(#gl)"/>`;
+    const fill = L.pkg==='lid'?'url(#lid)':L.pkg==='glass'?'url(#glass)':own?'#2a2412':L.body;
+    s+=`<rect x="${x}" y="${y}" width="${CW}" height="${CH}" rx="${L.pkg==='dip'?3:5}" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
+    if(own && (L.pkg==='lid'||L.pkg==='glass')) s+=`<rect x="${x}" y="${y}" width="${CW}" height="${CH}" rx="5" fill="${L.on}" opacity=".12"/>`;
+    if(L.pkg==='dip') s+=`<path d="M${x} ${y+CH/2-6}a6 6 0 0 1 0 12" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="1.5"/>`;
+    if(L.pkg==='bga') for(let i=0;i<3;i++) for(let j=0;j<2;j++) s+=`<circle cx="${x+CW-26+i*8}" cy="${y+CH-20+j*8}" r="1.6" fill="rgba(242,204,120,.28)"/>`;
+    if(L.pkg==='lid') s+=`<rect x="${x+CW-30}" y="${y+CH-24}" width="22" height="16" rx="2" fill="none" stroke="rgba(160,190,255,.35)"/>`;
+    if(L.pkg==='glass') s+=`<rect x="${x+2}" y="${y+2}" width="${CW-4}" height="${CH-4}" rx="4" fill="none" stroke="rgba(190,150,255,.35)"/>`;
+    s+=`<circle cx="${x+10}" cy="${y+11}" r="3" fill="${own||st==='buy'?'#5ef29b':'#24352c'}"/>`;
+    wrap2(t.n).forEach((ln,k)=>{ s+=`<text x="${x+20}" y="${y+16+k*14}" fill="${own?'#f3e2bd':L.tx}" font-size="12" font-weight="600">${ln}</text>`; });
+    s+=`<text x="${x+10}" y="${y+CH-8}" fill="${own?L.on:'#8fb5a0'}" font-size="11" font-family="Chakra Petch">${own?'INSTALLED':fmt(t.x)+' TP'}</text>`;
     s+=`</g>`; }
   s+='</svg>';
   $('#board').innerHTML=s;
@@ -1826,8 +1899,8 @@ function renderTDet(){
   const b=$('#tBuy'); if(b) b.onclick=()=>{ if(tState(t)!=='buy') return; S.tp-=t.x; S.tech.push(t.id); recalcE(); ROOMS.forEach((R,k)=>{ if(R) syncRoom(k); }); toast(`Researched ${t.n}.`,'good'); save(); renderTree(); };
 }
 let treeKey='';
-function openTree(){ closeSheet(); $('#tree').hidden=false; treeKey=''; renderTree(); const ob=S.tech.length? Math.max(0,Math.max(...S.tech.map(id=>chipXY(TI[id]).x))-120):0; $('#board').scrollLeft=ob; }
-function closeTree(){ $('#tree').hidden=true; tsel=null; }
+function openTree(){ closeSheet(); $('#tree').hidden=false; document.body.classList.add('tree-open'); treeKey=''; renderTree(); const ob=S.tech.length? Math.max(0,Math.max(...S.tech.map(id=>chipXY(TI[id]).x))-120):0; $('#board').scrollLeft=ob; }
+function closeTree(){ $('#tree').hidden=true; document.body.classList.remove('tree-open'); tsel=null; }
 $('#treeBtn').onclick=openTree; $('#treeClose').onclick=closeTree;
 $('#board').addEventListener('click',e=>{ const g=e.target.closest('.chip'); if(!g) return; tsel=g.dataset.t; treeKey=''; renderTree(); });
 $('#board').addEventListener('keydown',e=>{ if(e.key==='Enter'){ const g=e.target.closest('.chip'); if(g){ tsel=g.dataset.t; renderTree(); } } });
